@@ -1,6 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { fileIo } from '@kit.CoreFileKit';
-import buffer from '@ohos.buffer';
+import { util } from '@kit.ArkTS';
 import { buildApiUrl, getApiConfig } from './ApiConfig';
 import { buildAuthorizedJsonHeaders } from './AuthService';
 import { buildHttpFailureText, normalizeNetworkErrorMessage } from './RequestErrorService';
@@ -67,21 +67,17 @@ export function uploadImage(localUri: string): Promise<UploadResult> {
     });
 }
 
-function readFileToBase64(uri: string): Promise<string> {
-  return fileIo.stat(uri)
-    .then((stat: fileIo.Stat) => {
-      const fileSize = stat.size;
-      const file = fileIo.openSync(uri, fileIo.OpenMode.READ_ONLY);
-      try {
-        const arrayBuffer = new ArrayBuffer(fileSize);
-        return fileIo.read(file.fd, arrayBuffer).then(() => {
-          const buf = buffer.from(arrayBuffer);
-          return buf.toString('base64');
-        });
-      } finally {
-        fileIo.closeSync(file.fd);
-      }
-    });
+async function readFileToBase64(uri: string): Promise<string> {
+  const stat: fileIo.Stat = await fileIo.stat(uri);
+  const arrayBuffer: ArrayBuffer = new ArrayBuffer(stat.size);
+  const file: fileIo.File = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY);
+  try {
+    await fileIo.read(file.fd, arrayBuffer);
+  } finally {
+    await fileIo.close(file);
+  }
+  const helper: util.Base64Helper = new util.Base64Helper();
+  return helper.encodeToString(new Uint8Array(arrayBuffer));
 }
 
 function extractFileName(uri: string): string {
